@@ -1,0 +1,29 @@
+{
+  "release": "baseline-v1",
+  "assets": {
+    "B618": {
+      "file": "B618.blend",
+      "sha256": "7ed87e2d2f6393b58eec90e2d7f074ddd96427f86b818f20fdae68f5b7106f18",
+      "size": 72648823,
+      "role": "轻量版原始造型，原肘原膝"
+    },
+    "H5": {
+      "file": "H5.blend",
+      "sha256": "022e40bc4bce773a4c1440bb1374870d648d3776f9784aa37067a0470e1af3c7",
+      "size": 192234612,
+      "role": "轻量版内件与动作试验，外观待改"
+    },
+    "D13E": {
+      "file": "D13E.blend",
+      "sha256": "5aadf818f1d2f69b56c2e8705f4d1f64668f3983ead659c61f7ffe8473592f1c",
+      "size": 68359962,
+      "role": "圆弧双肘独立参考"
+    },
+    "MJD500-R7": {
+      "file": "MJD500-R7.blend",
+      "sha256": "77fe9d5865491d607e5ef4d875919c4c844259e3292b22b9baac2012f3a1ea4d",
+      "size": 42257591,
+      "role": "500 mm 独立改尺试验，未批准生产"
+    }
+  }
+}
