@@ -1,0 +1,4 @@
+interface:
+  display_name: "MJD 机械关节素体设计与改尺"
+  short_description: "从装配尺寸、关节运动、标准五金到分件试打，逐项核验机械关节人偶"
+  default_prompt: "用 $mjd-design 核对这套机械关节人偶的尺寸、五金和动作，调整成可试装的分件。"
