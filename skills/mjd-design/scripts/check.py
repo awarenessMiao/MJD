@@ -4,6 +4,9 @@ import math
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import visual
+
 STAGES = ["plan", "form", "review", "digital", "physical"]
 RULES = {
     "brief": (0, "定风格、锁定尺寸、同尺度视图、优先区及退回条件"),
@@ -40,6 +43,7 @@ FIT_EVENTS = {"fastener", "resize", "design", "print"}
 
 
 FORM_EVENTS = {"design", "resize", "sculpt"}
+VISUAL_EVENTS = FORM_EVENTS | {"motion"}
 FORM_TASKS = {"brief", "lines", "seams", "views", "expression", "handling"}
 FIELDS = [
     "style scope camera landmarks constraints rollback",
@@ -79,7 +83,12 @@ def form_errors(form, level):
 def required(events):
     if not events or set(events) - EVENTS.keys():
         raise ValueError("事件须选 " + ", ".join(EVENTS))
-    return {"source", "export"}.union(*(EVENTS[x].split() for x in events)) | (FORM_TASKS if FORM_EVENTS.intersection(events) else set())
+    tasks = {"source", "export"}.union(*(EVENTS[x].split() for x in events))
+    if FORM_EVENTS.intersection(events):
+        tasks.update(FORM_TASKS)
+    if VISUAL_EVENTS.intersection(events):
+        tasks.add("expression")
+    return tasks
 
 
 def start(path, ev, init):
@@ -87,6 +96,9 @@ def start(path, ev, init):
     d = {"events": [], "checks": {}} if init else json.loads(path.read_text(encoding="utf8"))
     d["events"] = sorted(set(d["events"] + ev))
     all_req = required(d["events"])
+    if VISUAL_EVENTS.intersection(d["events"]) and (set(ev) - {"diagnose"} or "visual" not in d):
+        d["visual"] = visual.blank()
+        req.add("expression")
     if FORM_EVENTS.intersection(d["events"]) and (set(ev) - {"diagnose"} or "form" not in d):
         req.update(FORM_TASKS)
         d["form"] = blank_form(d.get("form", {}))
@@ -159,7 +171,7 @@ def fit_errors(rows, no_hardware):
     return bad
 
 
-def check(d, stage):
+def check(d, stage, path=None):
     level = STAGES.index(stage)
     events = set(d["events"])
     bad = []
@@ -179,12 +191,17 @@ def check(d, stage):
             bad.append(f"{k} {task} {s or '未填'} {r.get('next') or hint}")
     if events & FORM_EVENTS:
         bad += form_errors(d.get("form", {}), level)
+    if events & VISUAL_EVENTS:
+        if path is None:
+            bad.append("请从检查记录路径复核图片与评审包")
+        else:
+            bad += visual.errors(d, path, level)
     if "resize" in events:
         bad += height_errors(d.get("height", {}), level >= 2)
     if level >= 3 and events & FIT_EVENTS:
         no_hardware = d["checks"].get("parts", {}).get("status") == "na" and "parts" in allow_na
         bad += fit_errors(d.get("fits", []), no_hardware)
-    print("\n".join(bad) if bad else "该阶段记录和所填数值检查通过。仍需核对原始测量。")
+    print("\n".join(bad) if bad else "该阶段记录与可执行校验通过。脚本未判断画面、身份真实性或实物性能。")
     return 1 if bad else 0
 
 
@@ -194,9 +211,16 @@ if __name__ == "__main__":
         p = Path(p)
         if cmd in ("init", "add"):
             start(p, args, cmd == "init")
+        elif cmd == "packet" and not args:
+            data = json.loads(p.read_text(encoding="utf8"))
+            if not VISUAL_EVENTS.intersection(data["events"]):
+                raise ValueError("当前事件未触发外观评审")
+            if check(data, "form", p):
+                sys.exit(1)
+            visual.packet(p, data)
         elif cmd == "check" and len(args) == 1 and args[0] in STAGES:
-            sys.exit(check(json.loads(p.read_text(encoding="utf8")), args[0]))
+            sys.exit(check(json.loads(p.read_text(encoding="utf8")), args[0], p))
         else:
-            raise ValueError("使用 init/add 文件 事件... 或 check 文件 plan|form|review|digital|physical")
+            raise ValueError("使用 init/add 文件 事件... 或 packet 文件 或 check 文件 plan|form|review|digital|physical")
     except (IndexError, KeyError, ValueError, OSError, TypeError, AttributeError, OverflowError) as e:
         sys.exit(str(e))
